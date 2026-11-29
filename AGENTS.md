@@ -30,7 +30,8 @@ Go 1.27.4 or later. Dependencies: `golang.org/x/net` (html, html/charset) and
 `golang.org/x/text` (charsets) — Go-team modules, treated as first-party under
 the org's supply-chain rule (ADR-0003) — and the organization's own module
 `github.com/nlink-jp/mcp` for the MCP protocol (organization ADR-030;
-ADR-0004). Nothing else. Other shared code (the release scripts, the
+ADR-0004) and `github.com/nlink-jp/mcptool` for the tool conventions and the
+error type (organization ADR-031; ADR-0005). Nothing else. Other shared code (the release scripts, the
 sectioned-TOML reader) is vendored from brave-search rather than imported.
 
 ## Tests
@@ -69,7 +70,7 @@ with a `MEASURED:` prefix and belong in Gotchas with a date.
 
 ```
 main.go                      Entry point; delegates to internal/app
-internal/toolerr/            The error vocabulary: one code per row of the RFP's error table, {code, message, details}
+internal/toolerr/            The error vocabulary: one code per row of the RFP's error table, on mcptool.Error; Code and Detail read them
 internal/config/             Sectioned-TOML subset + WEB_FETCH_* env; range validation; allow_private provenance
 internal/guard/              ADR-0001: the denied-address table, embedded-IPv4 unwrapping, the judge-then-connect Dialer
 internal/extract/            Charset decision + decode (WHATWG order); HTML → markdown/text from the selected root; DocID
@@ -77,7 +78,7 @@ internal/fetch/              HTTP client through the guard: redirect inspection,
 internal/cache/              Generic in-process TTL LRU (the MCP page cache)
 internal/engine/             Validation, fetch-or-cache, decode, render, rune paging, the Result shape — shared by CLI and MCP
 internal/app/                CLI shell: dispatch, the URL positional, text/JSON rendering, the MCP fetch tool definition
-internal/mcp/                MCP tools on nlink-jp/mcp's server.ToolServer (both eras, tool annotations; ADR-0004) + embedded usage.md
+internal/mcp/                MCP tools on nlink-jp/mcptool (both eras through nlink-jp/mcp, tool annotations; ADR-0004, ADR-0005) + embedded usage.md
 e2e/                         Live tests behind the `e2e` build tag
 docs/{en,ja}/                RFP (the design record) + adr/ (project ADRs, en/ja mirrored)
 scripts/                     Vendored org release scripts (codesign, notarize, brew formula) + e2e.sh
@@ -168,23 +169,28 @@ code trips over.
 - **A tool handler that panics is answered, not a dead server.** The
   protocol layer (nlink-jp/mcp) recovers, answers JSON-RPC error -32603
   "internal error" (the panic value stays out of it) and serves the next
-  request (ADR-0004; it used to be an `isError` `internal_error` result from
-  `mcp.callTool`). It is the second layer: the first is that the
+  request (ADR-0004, ADR-0005; it used to be an `isError` `internal_error`
+  result from `mcp.callTool`). It is the second layer: the first is that the
   extractor must not panic on page bytes — the charset prescan once did,
   because `strings.ToLower` changes byte offsets on invalid UTF-8 and some
   runes; `charsetFromContent` folds ASCII only now (code-audit run-2).
-- **Errors are one vocabulary** (`internal/toolerr`), surfaced by MCP as
-  `{code, message, details}` and by the CLI as one JSON line on stderr. Exit
-  codes: `invalid_argument` and an input-URL `invalid_url` /
+- **Errors are one vocabulary** (`internal/toolerr`, carried by
+  `mcptool.Error`), surfaced by MCP as `{code, message, details}` and by the
+  CLI as one JSON line on stderr (`structuredError`; an error with no code is
+  `internal_error`). The engine's argument checks keep `invalid_argument` for
+  the CLI, and the MCP layer's `toolError` answers it as mcptool's
+  `invalid_arguments` with its details — do not change the engine's code to
+  make the two agree. `mcptool.Error.With` returns a copy: chain or assign
+  it. Exit codes: `invalid_argument` and an input-URL `invalid_url` /
   `scheme_not_allowed` are 2; everything else is 1. Anything containing `://`
   is dispatched as a fetch so `ftp://x` gets `scheme_not_allowed`, not "unknown
   command".
 - **No robots.txt, no digest, no search tiering** — user decisions (ADR-0002).
 - **Every tool schema is closed** (`additionalProperties: false`, organization
   ADR-021 §10), and both halves of the contract are real: the schema stops a
-  mistyped argument at a validating client, `mcp.DecodeArgs` stops it at the
-  server (`TestMCPFetchRoundTrip` drives that end to end and asserts
-  `invalid_argument`). `closeSchema` is applied inside `mcp.New` — the one
+  mistyped argument at a validating client, mcptool's decoding stops it at
+  the server (`TestMCPFetchRoundTrip` drives that end to end and asserts
+  `invalid_arguments` naming the argument). `closeSchema` is applied inside `mcp.New` — the one
   place every tool passes through — so a tool added later cannot forget it;
   only the top level is touched. The arch tests live in
   `internal/app/schema_test.go`, not `internal/mcp`, for the same reason the
@@ -199,14 +205,18 @@ util-series integration, the mcp-tactics entry, the knowledge feed-back.
 
 ## Gotchas
 
-- **The MCP protocol is nlink-jp/mcp's** (ADR-0004, organization ADR-030 §6).
-  `internal/mcp` never handles `initialize` or `server/discover` itself: `Serve`
-  registers `Tools()` on a `server.ToolServer` and each handler calls
-  `callTool`. Tests replay their requests through the module's `client`
-  (`clienttest_test.go`) and run its three probe clients; do not write the
-  handshake by hand in a test. Before initialize, `tools/*` is -32602 — the
-  module's rule, not a defect. Argument names are matched exactly
-  (`DecodeArgs`, `argNames`).
+- **The MCP protocol is nlink-jp/mcp's and the tool conventions are
+  nlink-jp/mcptool's** (ADR-0004, ADR-0005; organization ADR-030, ADR-031).
+  `internal/mcp` never handles `initialize` or `server/discover` itself, and
+  never decodes arguments: each `mcp.Tool` carries a `Register`, which
+  `mcp.Handler[A]` builds over the argument struct `A`, and its
+  `Annotations`, which `Build` hands to `mcptool.Tool.Annotations` (mcptool
+  v0.1.6 is the floor for that). `runMCP` runs the server with `serve.Run`;
+  its log goes to the subcommand's stderr (`Server.Log`). Tests go through
+  `tooltest` (`clienttest_test.go`: `ProbeMatrix`, `SchemaContract`); do not
+  write the handshake by hand. Before initialize, `tools/*` is -32602 — the
+  module's rule, not a defect. Argument names are matched exactly, case
+  included; a `url` left out is `missing_argument`.
 
 Measured live on 2026-09-12 (`make e2e`). Re-verify before trusting any of
 this a year from now.

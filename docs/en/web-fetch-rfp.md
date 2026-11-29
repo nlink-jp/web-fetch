@@ -216,7 +216,7 @@ prints the same JSON on stderr):
 
 | code | Meaning | details | CLI exit |
 |---|---|---|---|
-| `invalid_argument` | `max_chars` / `offset` / `format` out of range; an unknown or mistyped MCP argument | `argument`, `allowed` | 2 |
+| `invalid_argument` | `max_chars` / `offset` / `format` out of range; an unknown or mistyped MCP argument (from ADR-0005, mcptool's `invalid_arguments` in MCP; a missing `url` is `missing_argument`) | `argument`, `allowed` | 2 |
 | `invalid_url` | malformed, has userinfo, no host; also a redirect target with userinfo (`details.hop`) | `url`, `hop` | 2 (1 on a redirect) |
 | `scheme_not_allowed` | not `http` / `https`; also a scheme change on redirect | `scheme`, `hop` | 2 (1 on a redirect) |
 | `address_not_allowed` | resolves into the denied domain (§3); the message says `allow_private` can lift it | `host`, `address`, `class` | 1 |

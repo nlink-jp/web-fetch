@@ -24,14 +24,15 @@ make check       # lint + test + build-all
 
 Go 1.27.4 or later. Dependencies: `golang.org/x/net` and `golang.org/x/text` (Go
 team; first-party under the org's supply-chain rule, ADR-0003) and the
-organization's own `github.com/nlink-jp/mcp` (organization ADR-030; ADR-0004).
+organization's own `github.com/nlink-jp/mcp` (organization ADR-030; ADR-0004)
+and `github.com/nlink-jp/mcptool` (organization ADR-031; ADR-0005).
 Nothing else — no community HTML-to-markdown or readability library, ever.
 
 ## Architecture
 
 ```
 main.go                 CLI entry: main.version → app.Run
-internal/toolerr/       Error vocabulary {code, message, details}; the RFP's error table as constants
+internal/toolerr/       Error vocabulary: the RFP's error table as constants, on mcptool.Error; Code and Detail
 internal/config/        Sectioned-TOML subset + WEB_FETCH_* resolution; ranges; allow_private provenance
 internal/guard/         Denied-address table + embedded-IPv4 unwrapping + judge-then-connect Dialer (ADR-0001)
 internal/extract/       Charset decision/decode (WHATWG order) + HTML → markdown/text + DocID
@@ -39,7 +40,7 @@ internal/fetch/         HTTP client through the guard; redirect inspection; deco
 internal/cache/         Generic in-process TTL LRU (MCP page cache)
 internal/engine/        Validation, fetch-or-cache, decode, render, rune paging, Result — shared by CLI and MCP
 internal/app/           Dispatch, URL positional, text/JSON rendering, the MCP fetch tool
-internal/mcp/           MCP tools on nlink-jp/mcp's server.ToolServer (both eras, annotations; ADR-0004); embedded get_usage manual
+internal/mcp/           MCP tools on nlink-jp/mcptool (both eras through nlink-jp/mcp, annotations; ADR-0004, ADR-0005); embedded get_usage manual
 e2e/                    Live tests behind the `e2e` build tag
 ```
 

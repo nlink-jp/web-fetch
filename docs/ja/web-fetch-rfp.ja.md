@@ -198,7 +198,7 @@ UTF-8 妥当性 → 既定 windows-1252。結果は `charset` / `charset_source`
 
 | code | 意味 | details | CLI exit |
 |---|---|---|---|
-| `invalid_argument` | 範囲外の `max_chars` / `offset` / `format`、未知または型違いの MCP 引数 | `argument`, `allowed` | 2 |
+| `invalid_argument` | 範囲外の `max_chars` / `offset` / `format`、未知または型違いの MCP 引数（ADR-0005 から、MCP では mcptool の `invalid_arguments`。`url` の欠けは `missing_argument`） | `argument`, `allowed` | 2 |
 | `invalid_url` | 構文不正・userinfo 付き・host 無し。redirect 先に userinfo があった場合も（`details.hop`） | `url`, `hop` | 2（redirect 時は 1） |
 | `scheme_not_allowed` | `http` / `https` 以外。redirect 先で scheme が変わった場合も | `scheme`, `hop` | 2（redirect 時は 1） |
 | `address_not_allowed` | 解決先が拒否領域（§3）。message に `allow_private` で緩められる旨 | `host`, `address`, `class` | 1 |
