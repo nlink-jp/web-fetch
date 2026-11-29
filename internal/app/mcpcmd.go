@@ -34,6 +34,7 @@ func runMCP(args []string, version string, stdin io.Reader, stdout, stderr io.Wr
 	}
 
 	srv := mcp.New(version, tools(cfg, version)...)
+	srv.Log = stderr
 	ms, err := srv.Build()
 	if err != nil {
 		return fail(stderr, exitError, "mcp: %v", err)

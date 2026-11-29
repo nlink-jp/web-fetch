@@ -33,6 +33,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The MCP server's diagnostics (a stdin that cannot be read, a malformed
+  request) went to the process's stderr, not to the stderr the `mcp`
+  subcommand was given. They go to the subcommand's stderr.
 - A failure that was neither the caller's nor the fetch's came back as
   `invalid_argument`, in the MCP tools and in the CLI alike, telling the
   caller to fix arguments that were fine. It is `internal_error`.
