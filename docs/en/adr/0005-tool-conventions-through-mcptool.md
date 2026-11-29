@@ -45,8 +45,8 @@ Follow mcptool's migration policy (`docs/en/migration.md`, up to v0.1.6). The it
 | An unclassified error | `invalid_argument` | `internal_error` (mcptool) | — |
 
    - The messages are today's (the engine's checks' too). A call with a required argument left out is refused by mcptool, so it is worded mcptool's `missing required argument "url"` (an empty `url` keeps today's `url is required`). An unknown name or a wrong type is worded mcptool's `unknown argument "…"` / `argument "…" must be …` instead of `json: unknown field "…"` or a sentence naming Go types. An encode failure is worded mcptool's `the result could not be encoded` instead of `encode result: …`.
-   - The engine's checks already name the argument they refuse in `details.argument`. Their code stays `invalid_argument` for the CLI (`toolerr.CodeInvalidArgument`); the MCP layer (`toolError`) reads it as `invalid_arguments` and passes the message and details on as they are. The CLI's error JSON and exit codes do not change.
-   - Any other `mcptool.Error` keeps its code, message and details. Anything else is mcptool's `internal_error`; the CLI too writes an unclassified error as `internal_error` (it wrote `invalid_argument`; see the defects below).
+   - The engine's checks already name the argument they refuse in `details.argument`. Their code stays `invalid_argument` for the CLI (`toolerr.CodeInvalidArgument`); the MCP layer (`toolError`) reads it as `invalid_arguments` and passes the message and details on as they are. The CLI's error codes and exit codes do not change, except for an unclassified error (the next item and the defects below).
+   - Any other `mcptool.Error` keeps its code, message and details. Anything else is mcptool's `internal_error`; the CLI too writes an unclassified error as `internal_error` and ends as a failed fetch (exit 1); it wrote `invalid_argument` and ended as a usage error (2) (see the defects below).
    - `get_usage` returns the manual as plain text, as before (`mcptool.Text`).
 4. **The response budget**: the MCP layer has none (`max_chars` sets the size; `too_large` is the fetch's own cap). Nothing is out of scope.
 5. **Serving (policy §2.3)**: `runMCP` builds the server with `(*Server).Build` and runs it with `serve.Run`. `notifyContext` goes; the signal test uses the `serve.NotifyContext` hook. mcptool's default options (`Workers` 1, `QueueDepth` 256, a log of Warn and above to stderr) are the values used until now (ADR-0004 decision 2). A handler's panic is still answered -32603 by the module, which goes on (ADR-0004 decision 8). A cancellation stops the fetch through the call's ctx, as before. `Serve`'s "refuse a nil input" check goes, since `serve.Run` takes nil as stdin.
@@ -73,6 +73,7 @@ These changes are one commit: all of them follow from replacing the shell with m
 ## Defects found (closed by the migration; those fixed in a commit of their own say so)
 
 - A failure that was neither the caller's nor the fetch's came back as `invalid_argument`, in MCP and in the CLI alike, telling the caller to fix arguments that were fine. It is `internal_error` (3 above).
+- The CLI's error line (stderr) was written with `json.Marshal`, escaping `<`, `>` and `&`, against the repository's rule that JSON is unescaped in both faces. It is written unescaped, as the MCP tools answer (the values are the same).
 - The MCP server's diagnostics (a stdin that cannot be read, a malformed request) went to the process's stderr, not to the stderr the `mcp` subcommand was given. `Server.Log` takes the subcommand's stderr (the `fix(mcp)` commit).
 
 ## Consequences

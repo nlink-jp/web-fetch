@@ -16,7 +16,7 @@ import (
 // Codes. The strings are the contract; adding one is not a breaking change,
 // renaming one is.
 const (
-	CodeInvalidArgument        = "invalid_argument"         // an argument out of range, unknown or mistyped
+	CodeInvalidArgument        = "invalid_argument"         // an argument out of range or of an unknown value (the CLI's code; MCP answers it as invalid_arguments)
 	CodeInvalidURL             = "invalid_url"              // malformed, has userinfo, no host — in the input or a redirect target (details.hop)
 	CodeSchemeNotAllowed       = "scheme_not_allowed"       // not http / https — in the input or a redirect target (details.hop)
 	CodeAddressNotAllowed      = "address_not_allowed"      // resolves into the denied address domain (ADR-0001)
