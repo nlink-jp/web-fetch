@@ -20,9 +20,9 @@ import (
 // schema refuses a mistyped parameter instead of sending it on.
 //
 // Both halves of the contract are needed and each is tested: the schema stops
-// the typo at the client, and mcp.DecodeArgs stops it at the server — which
+// the typo at the client, and mcptool's decoding stops it at the server — which
 // TestMCPFetchRoundTrip in tools_test.go already drives end to end over real
-// JSON-RPC, asserting an unknown argument comes back as invalid_argument.
+// JSON-RPC, asserting an unknown argument comes back as invalid_arguments.
 func TestEveryToolSchemaIsClosed(t *testing.T) {
 	srv := mcp.New("t", tools(config.Defaults(), "t")...)
 	registered := srv.Tools()

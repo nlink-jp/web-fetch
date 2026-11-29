@@ -1,13 +1,16 @@
 // Package toolerr is the error vocabulary of web-fetch: one code per row of
 // the RFP's error table, carried as {code, message, details} so a CLI can map
 // it to an exit code and an MCP client can branch on it without parsing prose.
-// Every package behind the tools returns *Error; the MCP layer's own
-// invalid_argument shares its spelling with CodeInvalidArgument.
+// The error type itself is nlink-jp/mcptool's (mcptool.NewError, Errorf, With;
+// organization ADR-031, ADR-0005): every package behind the tools returns a
+// *mcptool.Error with one of these codes. The CLI writes invalid_argument as
+// it always has; the MCP tools answer it as mcptool's invalid_arguments.
 package toolerr
 
 import (
 	"errors"
-	"fmt"
+
+	"github.com/nlink-jp/mcptool"
 )
 
 // Codes. The strings are the contract; adding one is not a breaking change,
@@ -36,62 +39,18 @@ func Codes() []string {
 	}
 }
 
-// Error is a structured failure.
-type Error struct {
-	Code    string
-	Message string
-	Details map[string]any
-}
-
-func (e *Error) Error() string { return e.Message }
-
-// ErrorCode implements the MCP layer's Coded interface.
-func (e *Error) ErrorCode() string { return e.Code }
-
-// ErrorDetails implements the MCP layer's Coded interface.
-func (e *Error) ErrorDetails() map[string]any { return e.Details }
-
-// Is reports whether target is an *Error with the same code, so
-// errors.Is(err, toolerr.New(CodeTimeout, "")) works as a sentinel check.
-func (e *Error) Is(target error) bool {
-	t, ok := target.(*Error)
-	return ok && t.Code == e.Code
-}
-
-// New builds an error.
-func New(code, message string) *Error {
-	return &Error{Code: code, Message: message}
-}
-
-// Newf builds an error with a formatted message.
-func Newf(code, format string, args ...any) *Error {
-	return &Error{Code: code, Message: fmt.Sprintf(format, args...)}
-}
-
-// With adds one detail and returns the error, for chaining.
-func (e *Error) With(key string, value any) *Error {
-	if e.Details == nil {
-		e.Details = map[string]any{}
-	}
-	e.Details[key] = value
-	return e
-}
-
-// Code returns err's code, or "" when err is not (or does not wrap) an *Error.
+// Code returns the error's code, or "" when err carries none.
 func Code(err error) string {
-	var e *Error
+	var e *mcptool.Error
 	if errors.As(err, &e) {
 		return e.Code
 	}
 	return ""
 }
 
-// Has reports whether err carries the given code.
-func Has(err error, code string) bool { return Code(err) == code }
-
-// Detail returns one detail of err, or nil.
+// Detail returns one of the error's details, or nil.
 func Detail(err error, key string) any {
-	var e *Error
+	var e *mcptool.Error
 	if errors.As(err, &e) && e.Details != nil {
 		return e.Details[key]
 	}

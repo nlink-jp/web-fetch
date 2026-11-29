@@ -6,6 +6,37 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- **The MCP tools run on the organization's tool-conventions module,
+  nlink-jp/mcptool** (ADR-0005, organization ADR-031): arguments are decoded
+  before a tool runs, the server is run by mcptool's `serve.Run`, and the
+  error type behind every tool is mcptool's. What a client sees:
+  - **Argument errors have mcptool's two codes**: `url` left out (or `null`)
+    is `missing_argument`; an empty `url`, a `max_chars` out of range, a
+    negative `offset`, an unknown `format`, an unknown argument or a wrong
+    type is `invalid_arguments` — in place of `invalid_argument`.
+    `details.argument` names the argument (and `details.allowed` stays where
+    it was); the messages are today's, except that a missing one is worded
+    `missing required argument "url"` and an unknown or wrong-typed one
+    `unknown argument "…"` / `argument "…" must be …`. The fetch failure
+    codes stay; an encode failure is worded mcptool's `the result could not
+    be encoded`. The CLI's error JSON and exit codes are unchanged.
+  - Results are JSON on one line (no indentation); their values are the
+    same. `<`, `>` and `&` in error texts arrive unescaped: the URLs and
+    `Content-Type` a fetch failure quotes, the `url`, `final_url` and `cause`
+    details, the messages that quote the caller's value or argument name,
+    and the Go error text an `internal_error` carries.
+  - The tools' annotations reach `tools/list` as before (mcptool v0.1.6).
+  - With several problems in one call, the first one reported may change
+    (unknown → missing → type).
+
+### Fixed
+
+- A failure that was neither the caller's nor the fetch's came back as
+  `invalid_argument`, in the MCP tools and in the CLI alike, telling the
+  caller to fix arguments that were fine. It is `internal_error`.
+
 ## [0.3.0] - 2026-11-28
 
 ### Added

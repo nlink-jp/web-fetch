@@ -2,9 +2,7 @@ package mcp
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io"
 	"testing"
 	"time"
 
@@ -19,7 +17,7 @@ func TestACancelledCallEndsTheHandlersCtx(t *testing.T) {
 	wait := Tool{
 		Name: "wait", Description: "Waits for its ctx.",
 		InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
-		Handle: func(ctx context.Context, _ json.RawMessage) (any, error) {
+		Register: Handler(func(ctx context.Context, _ struct{}) (any, error) {
 			select {
 			case <-ctx.Done():
 				ended <- ctx.Err()
@@ -28,11 +26,9 @@ func TestACancelledCallEndsTheHandlersCtx(t *testing.T) {
 				ended <- nil
 				return "done", nil
 			}
-		},
+		}),
 	}
-	cl := openWith(t, func(ctx context.Context, in io.Reader, w io.Writer) error {
-		return New("test", wait).Serve(ctx, in, w)
-	}, client.Options{CancelNotice: true})
+	cl := openWith(t, New("test", wait), client.Options{CancelNotice: true})
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
 	defer cancel()
 	if _, err := cl.CallTool(ctx, "wait", nil, nil); err == nil {

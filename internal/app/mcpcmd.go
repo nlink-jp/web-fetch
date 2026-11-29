@@ -3,16 +3,12 @@ package app
 import (
 	"context"
 	"io"
-	"os"
-	"os/signal"
-	"syscall"
+
+	"github.com/nlink-jp/mcptool/serve"
 
 	"github.com/nlink-jp/web-fetch/internal/config"
 	"github.com/nlink-jp/web-fetch/internal/mcp"
 )
-
-// notifyContext is signal.NotifyContext; a test stands in for the signal.
-var notifyContext = signal.NotifyContext
 
 // runMCP serves the stdio MCP server until stdin closes, answering every
 // request that arrived, or until SIGINT or SIGTERM.
@@ -38,11 +34,13 @@ func runMCP(args []string, version string, stdin io.Reader, stdout, stderr io.Wr
 	}
 
 	srv := mcp.New(version, tools(cfg, version)...)
-	// SIGINT and SIGTERM cancel the server's ctx: it returns at once and its
-	// cleanup runs (server-migration §2).
-	ctx, stop := notifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	if err := srv.Serve(ctx, stdin, stdout); err != nil {
+	ms, err := srv.Build()
+	if err != nil {
+		return fail(stderr, exitError, "mcp: %v", err)
+	}
+	// serve.Run cancels the server's ctx on SIGINT and SIGTERM (a test stands
+	// in for the signal through serve.NotifyContext): it returns at once.
+	if err := serve.Run(context.Background(), ms, serve.Options{Stdin: stdin, Stdout: stdout}); err != nil {
 		return fail(stderr, exitError, "mcp: %v", err)
 	}
 	return exitOK

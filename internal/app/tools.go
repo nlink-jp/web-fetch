@@ -2,7 +2,8 @@ package app
 
 import (
 	"context"
-	"encoding/json"
+
+	"github.com/nlink-jp/mcptool"
 
 	"github.com/nlink-jp/web-fetch/internal/config"
 	"github.com/nlink-jp/web-fetch/internal/engine"
@@ -53,15 +54,13 @@ func fetchTool(eng *engine.Engine) mcp.Tool {
 		Annotations: map[string]any{
 			"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": true,
 		},
-		Handle: func(ctx context.Context, raw json.RawMessage) (any, error) {
-			var a fetchArgs
-			if err := mcp.DecodeArgs(raw, &a); err != nil {
-				return nil, err
-			}
+		Register: mcp.Handler(func(ctx context.Context, a fetchArgs) (any, error) {
+			// A url left out is mcptool's missing_argument; an empty one is
+			// refused here, by name.
 			if a.URL == "" {
-				return nil, mcp.ArgErrorf("url is required")
+				return nil, mcptool.NewError(mcptool.CodeInvalidArguments, "url is required").With("argument", "url")
 			}
 			return eng.Fetch(ctx, engine.Request{URL: a.URL, Format: a.Format, MaxChars: a.MaxChars, Offset: a.Offset, Fresh: a.Fresh})
-		},
+		}),
 	}
 }

@@ -52,9 +52,6 @@ func TestFetchDescriptionCarriesTriggerAndContract(t *testing.T) {
 			t.Errorf("description carries defensive prose %q", prose)
 		}
 	}
-	if toolerr.CodeInvalidArgument != mcp.CodeInvalidArgument {
-		t.Error("the MCP layer and the tool packages must spell invalid_argument the same way")
-	}
 }
 
 // A local server reached through the real guard: allow_private in a
@@ -116,8 +113,8 @@ func TestMCPFetchRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := third["result"].(map[string]any)
-	if r["isError"] != true || !strings.Contains(r["content"].([]any)[0].(map[string]any)["text"].(string), `"invalid_argument"`) {
-		t.Errorf("an unknown argument is invalid_argument: %v", r)
+	if r["isError"] != true || r["content"].([]any)[0].(map[string]any)["text"].(string) != `{"code":"invalid_arguments","message":"unknown argument \"typo\"","details":{"argument":"typo"}}` {
+		t.Errorf("an unknown argument is invalid_arguments naming it: %v", r)
 	}
 }
 

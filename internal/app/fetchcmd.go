@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 
+	"github.com/nlink-jp/mcptool"
+
 	"github.com/nlink-jp/web-fetch/internal/config"
 	"github.com/nlink-jp/web-fetch/internal/engine"
-	"github.com/nlink-jp/web-fetch/internal/mcp"
 	"github.com/nlink-jp/web-fetch/internal/toolerr"
 )
 
@@ -104,7 +106,7 @@ func failFetch(stderr io.Writer, err error) int {
 			code = exitError
 		}
 	}
-	b, merr := json.Marshal(mcp.StructuredError(err))
+	b, merr := json.Marshal(structuredError(err))
 	if merr != nil {
 		return fail(stderr, code, "%v", err)
 	}
@@ -134,4 +136,19 @@ func writeJSON(stdout, stderr io.Writer, v any) int {
 		return fail(stderr, exitError, "%v", err)
 	}
 	return exitOK
+}
+
+// structuredError is the {code, message, details} object the CLI writes:
+// the error's own code (invalid_argument as the CLI has always written it),
+// or internal_error for an error nothing classified.
+func structuredError(err error) map[string]any {
+	var e *mcptool.Error
+	if !errors.As(err, &e) {
+		return map[string]any{"code": mcptool.CodeInternal, "message": err.Error()}
+	}
+	out := map[string]any{"code": e.Code, "message": e.Message}
+	if len(e.Details) > 0 {
+		out["details"] = e.Details
+	}
+	return out
 }

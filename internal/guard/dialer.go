@@ -6,6 +6,8 @@ import (
 	"net"
 	"net/netip"
 
+	"github.com/nlink-jp/mcptool"
+
 	"github.com/nlink-jp/web-fetch/internal/toolerr"
 )
 
@@ -60,12 +62,12 @@ func (d *Dialer) Vet(ctx context.Context, host string) ([]netip.Addr, error) {
 		addrs, lerr = d.resolver().LookupNetIP(ctx, "ip", host)
 		if lerr != nil {
 			if ctx.Err() != nil {
-				return nil, toolerr.Newf(toolerr.CodeTimeout, "resolving %s exceeded the deadline", host).With("host", host)
+				return nil, mcptool.Errorf(toolerr.CodeTimeout, "resolving %s exceeded the deadline", host).With("host", host)
 			}
-			return nil, toolerr.Newf(toolerr.CodeDNSFailed, "could not resolve %s: %v", host, lerr).With("host", host).With("cause", lerr.Error())
+			return nil, mcptool.Errorf(toolerr.CodeDNSFailed, "could not resolve %s: %v", host, lerr).With("host", host).With("cause", lerr.Error())
 		}
 		if len(addrs) == 0 {
-			return nil, toolerr.Newf(toolerr.CodeDNSFailed, "%s resolved to no addresses", host).With("host", host)
+			return nil, mcptool.Errorf(toolerr.CodeDNSFailed, "%s resolved to no addresses", host).With("host", host)
 		}
 	}
 	out := make([]netip.Addr, 0, len(addrs))
@@ -73,7 +75,7 @@ func (d *Dialer) Vet(ctx context.Context, host string) ([]netip.Addr, error) {
 		// Judge the address as answered (so a mapped form is reported as
 		// such), then dial its unmapped form.
 		if class, via := Classify(a); class != "" && !d.AllowPrivate {
-			e := toolerr.Newf(toolerr.CodeAddressNotAllowed,
+			e := mcptool.Errorf(toolerr.CodeAddressNotAllowed,
 				"%s resolves to %s, a %s address; web-fetch does not reach such addresses (an operator may set [network] allow_private = true in the global config)",
 				host, a, class).
 				With("host", host).With("address", a.Unmap().String()).With("class", string(class))
@@ -91,7 +93,7 @@ func (d *Dialer) Vet(ctx context.Context, host string) ([]netip.Addr, error) {
 func (d *Dialer) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
-		return nil, toolerr.Newf(toolerr.CodeConnectFailed, "malformed dial address %q: %v", address, err).With("cause", err.Error())
+		return nil, mcptool.Errorf(toolerr.CodeConnectFailed, "malformed dial address %q: %v", address, err).With("cause", err.Error())
 	}
 	addrs, err := d.Vet(ctx, host)
 	if err != nil {
@@ -109,11 +111,11 @@ func (d *Dialer) DialContext(ctx context.Context, network, address string) (net.
 		last = cerr
 	}
 	if ctx.Err() != nil || (last != nil && errors.Is(last, context.DeadlineExceeded)) {
-		return nil, toolerr.Newf(toolerr.CodeTimeout, "connecting to %s exceeded the deadline", host).With("host", host)
+		return nil, mcptool.Errorf(toolerr.CodeTimeout, "connecting to %s exceeded the deadline", host).With("host", host)
 	}
 	cause := "no address to try"
 	if last != nil {
 		cause = last.Error()
 	}
-	return nil, toolerr.Newf(toolerr.CodeConnectFailed, "could not connect to %s: %s", host, cause).With("host", host).With("cause", cause)
+	return nil, mcptool.Errorf(toolerr.CodeConnectFailed, "could not connect to %s: %s", host, cause).With("host", host).With("cause", cause)
 }

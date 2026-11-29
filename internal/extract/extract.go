@@ -10,6 +10,8 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
+	"github.com/nlink-jp/mcptool"
+
 	"github.com/nlink-jp/web-fetch/internal/toolerr"
 )
 
@@ -31,7 +33,7 @@ type Result struct {
 func Extract(decoded string, page *url.URL, format string) (Result, error) {
 	doc, err := html.Parse(strings.NewReader(decoded))
 	if err != nil {
-		return Result{}, toolerr.Newf(toolerr.CodeUnsupportedContentType, "the HTML could not be parsed: %v", err).With("cause", err.Error())
+		return Result{}, mcptool.Errorf(toolerr.CodeUnsupportedContentType, "the HTML could not be parsed: %v", err).With("cause", err.Error())
 	}
 	root := selectRoot(doc)
 	// A root that is itself hidden (a <main hidden>) would render its content
@@ -45,7 +47,7 @@ func Extract(decoded string, page *url.URL, format string) (Result, error) {
 	r := &renderer{markdown: format != FormatText, base: baseURL(doc, page), budget: &budget{left: writeLimit}}
 	r.walk(root)
 	if r.budget.exhausted || r.out.Len() > textLimit {
-		return Result{}, toolerr.Newf(toolerr.CodeTooLarge,
+		return Result{}, mcptool.Errorf(toolerr.CodeTooLarge,
 			"the page renders to more than %d bytes of %s: its nested blocks multiply the text far past the %d bytes fetched", textLimit, format, len(decoded)).
 			With("render_limit", textLimit).With("decoded_bytes", len(decoded))
 	}

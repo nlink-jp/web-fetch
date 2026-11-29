@@ -10,6 +10,8 @@ import (
 	"golang.org/x/net/html/charset"
 	"golang.org/x/text/encoding"
 
+	"github.com/nlink-jp/mcptool"
+
 	"github.com/nlink-jp/web-fetch/internal/toolerr"
 )
 
@@ -71,7 +73,7 @@ func Decode(body []byte, contentType string, isHTML bool) (Decoded, error) {
 func decodeWith(enc encoding.Encoding, name, source string, body []byte) (Decoded, error) {
 	out, err := enc.NewDecoder().Bytes(body)
 	if err != nil {
-		return Decoded{}, toolerr.Newf(toolerr.CodeCharsetUnsupported, "the body could not be decoded as %s: %v", name, err).
+		return Decoded{}, mcptool.Errorf(toolerr.CodeCharsetUnsupported, "the body could not be decoded as %s: %v", name, err).
 			With("charset", name)
 	}
 	return Decoded{Text: string(out), Charset: name, Source: source}, nil
@@ -112,7 +114,7 @@ func headerCharset(contentType string) string {
 func lookup(label, where string) (encoding.Encoding, string, error) {
 	enc, name := charset.Lookup(label)
 	if enc == nil {
-		return nil, "", toolerr.Newf(toolerr.CodeCharsetUnsupported,
+		return nil, "", mcptool.Errorf(toolerr.CodeCharsetUnsupported,
 			"the page declares charset %q in its %s, which web-fetch cannot decode", label, where).
 			With("charset", label)
 	}

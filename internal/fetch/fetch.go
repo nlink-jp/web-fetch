@@ -19,6 +19,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nlink-jp/mcptool"
+
 	"github.com/nlink-jp/web-fetch/internal/guard"
 	"github.com/nlink-jp/web-fetch/internal/toolerr"
 )
@@ -94,7 +96,7 @@ func (c *Client) Fetch(ctx context.Context, rawURL string) (*Response, error) {
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, toolerr.Newf(toolerr.CodeInvalidURL, "the URL cannot be requested: %v", err).With("url", rawURL)
+		return nil, mcptool.Errorf(toolerr.CodeInvalidURL, "the URL cannot be requested: %v", err).With("url", rawURL)
 	}
 	req.Header.Set("User-Agent", c.opts.UserAgent)
 	req.Header.Set("Accept", Accept)
@@ -125,14 +127,14 @@ func (c *Client) Fetch(ctx context.Context, rawURL string) (*Response, error) {
 		Redirects:   hops,
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return nil, toolerr.Newf(toolerr.CodeHTTPStatus, "%s answered %d %s", out.FinalURL, resp.StatusCode, http.StatusText(resp.StatusCode)).
+		return nil, mcptool.Errorf(toolerr.CodeHTTPStatus, "%s answered %d %s", out.FinalURL, resp.StatusCode, http.StatusText(resp.StatusCode)).
 			With("status", resp.StatusCode).With("final_url", out.FinalURL)
 	}
 	// The transport decodes only the gzip it asked for itself and removes
 	// the header when it did; anything still declared is an encoding this
 	// tool does not read.
 	if ce := resp.Header.Get("Content-Encoding"); ce != "" && !strings.EqualFold(ce, "identity") {
-		return nil, toolerr.Newf(toolerr.CodeUnsupportedContentType, "%s is encoded as %q, which web-fetch does not decode", out.FinalURL, ce).
+		return nil, mcptool.Errorf(toolerr.CodeUnsupportedContentType, "%s is encoded as %q, which web-fetch does not decode", out.FinalURL, ce).
 			With("content_type", out.ContentType).With("content_encoding", ce)
 	}
 
@@ -143,7 +145,7 @@ func (c *Client) Fetch(ctx context.Context, rawURL string) (*Response, error) {
 		return nil, c.transportError(err, u.Host)
 	}
 	if int64(len(body)) > c.opts.MaxBytes {
-		return nil, toolerr.Newf(toolerr.CodeTooLarge, "%s is larger than %d bytes after decoding; raise max_bytes to read it", out.FinalURL, c.opts.MaxBytes).
+		return nil, mcptool.Errorf(toolerr.CodeTooLarge, "%s is larger than %d bytes after decoding; raise max_bytes to read it", out.FinalURL, c.opts.MaxBytes).
 			With("max_bytes", c.opts.MaxBytes)
 	}
 	out.Body = body
@@ -156,10 +158,10 @@ func (c *Client) Fetch(ctx context.Context, rawURL string) (*Response, error) {
 		// Content-Encoding and charset labels, so the message says whose
 		// words they are.
 		if out.ContentType == "" {
-			return nil, toolerr.Newf(toolerr.CodeUnsupportedContentType, "%s declares no media type and sniffs as %q, which web-fetch does not extract", out.FinalURL, out.MediaType).
+			return nil, mcptool.Errorf(toolerr.CodeUnsupportedContentType, "%s declares no media type and sniffs as %q, which web-fetch does not extract", out.FinalURL, out.MediaType).
 				With("content_type", out.MediaType+" (sniffed)")
 		}
-		return nil, toolerr.Newf(toolerr.CodeUnsupportedContentType, "%s is %q, which web-fetch does not extract", out.FinalURL, out.ContentType).
+		return nil, mcptool.Errorf(toolerr.CodeUnsupportedContentType, "%s is %q, which web-fetch does not extract", out.FinalURL, out.ContentType).
 			With("content_type", out.ContentType)
 	}
 	out.Kind = kind
@@ -172,20 +174,20 @@ func ParseURL(rawURL string) (*url.URL, error) {
 	rawURL = strings.TrimSpace(rawURL)
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return nil, toolerr.Newf(toolerr.CodeInvalidURL, "not a URL: %v", err).With("url", rawURL)
+		return nil, mcptool.Errorf(toolerr.CodeInvalidURL, "not a URL: %v", err).With("url", rawURL)
 	}
 	if u.Scheme == "" {
-		return nil, toolerr.Newf(toolerr.CodeInvalidURL, "the URL has no scheme; write it as https://host/path").With("url", rawURL)
+		return nil, mcptool.Errorf(toolerr.CodeInvalidURL, "the URL has no scheme; write it as https://host/path").With("url", rawURL)
 	}
 	if !isHTTP(u.Scheme) {
-		return nil, toolerr.Newf(toolerr.CodeSchemeNotAllowed, "scheme %q is not fetched; only http and https are", u.Scheme).
+		return nil, mcptool.Errorf(toolerr.CodeSchemeNotAllowed, "scheme %q is not fetched; only http and https are", u.Scheme).
 			With("scheme", u.Scheme)
 	}
 	if u.Host == "" || u.Hostname() == "" {
-		return nil, toolerr.Newf(toolerr.CodeInvalidURL, "the URL has no host").With("url", rawURL)
+		return nil, mcptool.Errorf(toolerr.CodeInvalidURL, "the URL has no host").With("url", rawURL)
 	}
 	if u.User != nil {
-		return nil, toolerr.Newf(toolerr.CodeInvalidURL, "the URL carries user:password@, which web-fetch never sends").
+		return nil, mcptool.Errorf(toolerr.CodeInvalidURL, "the URL carries user:password@, which web-fetch never sends").
 			With("url", u.Redacted())
 	}
 	u.Fragment, u.RawFragment = "", ""
@@ -202,15 +204,15 @@ func isHTTP(scheme string) bool {
 func (c *Client) checkRedirect(next *http.Request, via []*http.Request, hops *[]string) error {
 	*hops = append(*hops, via[len(via)-1].URL.String())
 	if len(via) > c.opts.MaxRedirects {
-		return toolerr.Newf(toolerr.CodeTooManyRedirects, "more than %d redirects", c.opts.MaxRedirects).
+		return mcptool.Errorf(toolerr.CodeTooManyRedirects, "more than %d redirects", c.opts.MaxRedirects).
 			With("hops", len(via))
 	}
 	if next.URL.User != nil {
-		return toolerr.Newf(toolerr.CodeInvalidURL, "a redirect points at a URL with user:password@, which web-fetch never follows").
+		return mcptool.Errorf(toolerr.CodeInvalidURL, "a redirect points at a URL with user:password@, which web-fetch never follows").
 			With("url", next.URL.Redacted()).With("hop", len(via))
 	}
 	if !isHTTP(next.URL.Scheme) {
-		return toolerr.Newf(toolerr.CodeSchemeNotAllowed, "a redirect points at scheme %q; only http and https are followed", next.URL.Scheme).
+		return mcptool.Errorf(toolerr.CodeSchemeNotAllowed, "a redirect points at scheme %q; only http and https are followed", next.URL.Scheme).
 			With("scheme", next.URL.Scheme).With("hop", len(via))
 	}
 	// Go adds a Referer naming the previous hop. The header policy is "what
@@ -222,7 +224,7 @@ func (c *Client) checkRedirect(next *http.Request, via []*http.Request, hops *[]
 // transportError maps a failed exchange onto the error table. Errors the
 // dialer or checkRedirect produced come back wrapped and keep their code.
 func (c *Client) transportError(err error, host string) error {
-	var te *toolerr.Error
+	var te *mcptool.Error
 	if errors.As(err, &te) {
 		// A timeout the dialer raised knows the host but not the deadline;
 		// every timeout the caller sees names it (RFP error table).
@@ -233,18 +235,18 @@ func (c *Client) transportError(err error, host string) error {
 	}
 	var ne net.Error
 	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &ne) && ne.Timeout()) {
-		return toolerr.Newf(toolerr.CodeTimeout, "fetching from %s exceeded the %s deadline", host, c.opts.Timeout).
+		return mcptool.Errorf(toolerr.CodeTimeout, "fetching from %s exceeded the %s deadline", host, c.opts.Timeout).
 			With("timeout", c.opts.Timeout.String()).With("host", host)
 	}
 	if errors.Is(err, context.Canceled) {
-		return toolerr.Newf(toolerr.CodeConnectFailed, "the fetch from %s was cancelled", host).With("host", host).With("cause", "cancelled")
+		return mcptool.Errorf(toolerr.CodeConnectFailed, "the fetch from %s was cancelled", host).With("host", host).With("cause", "cancelled")
 	}
 	cause := err.Error()
 	var ue *url.Error
 	if errors.As(err, &ue) && ue.Err != nil {
 		cause = ue.Err.Error()
 	}
-	return toolerr.Newf(toolerr.CodeConnectFailed, "could not complete the fetch from %s: %s", host, cause).
+	return mcptool.Errorf(toolerr.CodeConnectFailed, "could not complete the fetch from %s: %s", host, cause).
 		With("host", host).With("cause", cause)
 }
 

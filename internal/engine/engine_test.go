@@ -9,6 +9,8 @@ import (
 
 	"golang.org/x/text/encoding/japanese"
 
+	"github.com/nlink-jp/mcptool"
+
 	"github.com/nlink-jp/web-fetch/internal/cache"
 	"github.com/nlink-jp/web-fetch/internal/config"
 	"github.com/nlink-jp/web-fetch/internal/fetch"
@@ -29,7 +31,7 @@ func (f *fakeFetcher) Fetch(_ context.Context, rawURL string) (*fetch.Response, 
 	}
 	p, ok := f.pages[rawURL]
 	if !ok {
-		return nil, toolerr.Newf(toolerr.CodeDNSFailed, "no page %s", rawURL)
+		return nil, mcptool.Errorf(toolerr.CodeDNSFailed, "no page %s", rawURL)
 	}
 	cp := *p
 	cp.URL = rawURL

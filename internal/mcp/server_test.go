@@ -1,24 +1,17 @@
 package mcp
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"strings"
 	"testing"
+
+	"github.com/nlink-jp/mcp/client"
+	"github.com/nlink-jp/mcptool"
+
+	"github.com/nlink-jp/web-fetch/internal/toolerr"
 )
-
-type codedErr struct {
-	code    string
-	msg     string
-	details map[string]any
-}
-
-func (e *codedErr) Error() string                { return e.msg }
-func (e *codedErr) ErrorCode() string            { return e.code }
-func (e *codedErr) ErrorDetails() map[string]any { return e.details }
 
 type echoArgs struct {
 	URL   string `json:"url"`
@@ -38,40 +31,32 @@ func echoTool(fail error) Tool {
 			"required":   []string{"url"},
 		},
 		Annotations: map[string]any{"readOnlyHint": true, "openWorldHint": true},
-		Handle: func(_ context.Context, raw json.RawMessage) (any, error) {
-			var a echoArgs
-			if err := DecodeArgs(raw, &a); err != nil {
-				return nil, err
-			}
-			if a.URL == "" {
-				return nil, ArgErrorf("url is required")
-			}
+		Register: Handler(func(_ context.Context, a echoArgs) (any, error) {
 			if fail != nil {
 				return nil, fail
 			}
 			return map[string]any{"url": a.URL, "text": "<b>bold</b> & more"}, nil
-		},
+		}),
 	}
 }
 
-// converse runs a whole stdio session and returns every response in order.
+// converse replays request lines through a client open on s and returns
+// every response in order.
 func converse(t *testing.T, s *Server, lines ...string) []map[string]any {
 	t.Helper()
-	out := serveOverClient(t, func(ctx context.Context, in io.Reader, w io.Writer) error {
-		return s.Serve(ctx, in, w)
-	}, strings.Join(lines, "\n"))
-	var responses []map[string]any
+	out := serveOverClient(t, openWith(t, s, client.Options{}), strings.Join(lines, "\n"))
+	var rs []map[string]any
 	for _, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
 		if line == "" {
 			continue
 		}
 		var m map[string]any
 		if err := json.Unmarshal([]byte(line), &m); err != nil {
-			t.Fatalf("response is not JSON: %q: %v", line, err)
+			t.Fatalf("non-JSON line: %q", line)
 		}
-		responses = append(responses, m)
+		rs = append(rs, m)
 	}
-	return responses
+	return rs
 }
 
 func result(t *testing.T, resp map[string]any) map[string]any {
@@ -149,7 +134,7 @@ func TestToolResultIsJSONWithoutHTMLEscaping(t *testing.T) {
 		t.Fatalf("unexpected error: %v", r)
 	}
 	text := contentText(t, r)
-	if !strings.Contains(text, `"<b>bold</b> & more"`) {
+	if text != `{"text":"<b>bold</b> & more","url":"https://example.org/"}` {
 		t.Errorf("page text must not be HTML-escaped inside the JSON: %s", text)
 	}
 	var back map[string]any
@@ -158,56 +143,50 @@ func TestToolResultIsJSONWithoutHTMLEscaping(t *testing.T) {
 	}
 }
 
-func TestStrictArgumentsAreInvalidArgument(t *testing.T) {
-	s := New("test", echoTool(nil))
-	rs := converse(t, s,
-		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{"url":"x","typo":1}}}`,
-		`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"echo","arguments":{}}}`,
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"echo","arguments":{"url":"x","count":"three"}}}`,
-	)
-	for i, resp := range rs {
-		r := result(t, resp)
-		if r["isError"] != true {
-			t.Errorf("call %d should be a tool error: %v", i+1, r)
-			continue
-		}
-		var e map[string]any
-		if err := json.Unmarshal([]byte(contentText(t, r)), &e); err != nil {
-			t.Fatalf("error text is not JSON: %v", err)
-		}
-		if e["code"] != CodeInvalidArgument {
-			t.Errorf("call %d: code = %v, want %s", i+1, e["code"], CodeInvalidArgument)
+// An unknown name and a wrong type are invalid_arguments, a required argument
+// left out is missing_argument; each names the argument (ADR-0005).
+func TestArgumentErrorsNameTheArgument(t *testing.T) {
+	cl := openWith(t, New("test", echoTool(nil)), client.Options{})
+	for _, tc := range []struct{ args, code, arg, msg string }{
+		{`{"url":"x","typo":1}`, mcptool.CodeInvalidArguments, "typo", `unknown argument "typo"`},
+		{`{"URL":"x"}`, mcptool.CodeInvalidArguments, "URL", `unknown argument "URL"`},
+		{`{}`, mcptool.CodeMissingArgument, "url", `missing required argument "url"`},
+		{`{"url":"x","count":"three"}`, mcptool.CodeInvalidArguments, "count", `argument "count" must be an integer`},
+	} {
+		te := toolErr(t, cl, "echo", tc.args)
+		if te.Code != tc.code || te.Details["argument"] != tc.arg || te.Message != tc.msg {
+			t.Errorf("%s: %+v, want %s naming %s: %q", tc.args, te, tc.code, tc.arg, tc.msg)
 		}
 	}
 }
 
+// An error with a toolerr code keeps its code, message and details; the
+// engine's invalid_argument is answered as invalid_arguments with its
+// details; anything else is internal_error, its text as it is.
 func TestCodedErrorsSurfaceCodeAndDetails(t *testing.T) {
-	fail := &codedErr{code: "address_not_allowed", msg: "resolves to a loopback address", details: map[string]any{"host": "localhost", "class": "loopback"}}
-	s := New("test", echoTool(fail))
-	rs := converse(t, s, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{"url":"http://localhost/"}}}`)
-	r := result(t, rs[0])
-	var e map[string]any
-	if err := json.Unmarshal([]byte(contentText(t, r)), &e); err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		fail error
+		code string
+	}{
+		{mcptool.NewError(toolerr.CodeAddressNotAllowed, "resolves to a <loopback> & address").With("host", "localhost").With("class", "loopback"), toolerr.CodeAddressNotAllowed},
+		{mcptool.NewError(toolerr.CodeInvalidArgument, "max_chars must be between 1000 and 200000 (got 5)").With("argument", "max_chars").With("allowed", []int{1000, 200000}), mcptool.CodeInvalidArguments},
+	} {
+		me := tc.fail.(*mcptool.Error)
+		te := toolErr(t, openWith(t, New("test", echoTool(tc.fail)), client.Options{}), "echo", `{"url":"x"}`)
+		got, _ := json.Marshal(te.Details)
+		want, _ := json.Marshal(me.Details)
+		if te.Code != tc.code || te.Message != me.Message || string(got) != string(want) {
+			t.Errorf("%s: %+v", me.Code, te)
+		}
 	}
-	if e["code"] != "address_not_allowed" || e["message"] != fail.msg {
-		t.Errorf("code/message: %v", e)
+	te := toolErr(t, openWith(t, New("test", echoTool(errors.New("boom <&>"))), client.Options{}), "echo", `{"url":"x"}`)
+	if te.Code != mcptool.CodeInternal || te.Message != "boom <&>" || te.Details != nil {
+		t.Errorf("plain error mapping: %+v", te)
 	}
-	d, _ := e["details"].(map[string]any)
-	if d["class"] != "loopback" {
-		t.Errorf("details lost: %v", e)
-	}
-	// A plain error without a code still reaches the model, under the layer's own code.
-	s2 := New("test", echoTool(errors.New("boom")))
-	rs = converse(t, s2, `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{"url":"x"}}}`)
-	if err := json.Unmarshal([]byte(contentText(t, result(t, rs[0]))), &e); err != nil || e["code"] != CodeInvalidArgument {
-		t.Errorf("plain error mapping: %v %v", e, err)
-	}
-}
-
-func TestServeWithoutStdinIsAnError(t *testing.T) {
-	if err := New("test").Serve(context.Background(), nil, &bytes.Buffer{}); err == nil {
-		t.Error("nil stdin must be refused, not hang")
+	rs := converse(t, New("test", echoTool(mcptool.NewError(toolerr.CodeDNSFailed, "a & b"))),
+		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"echo","arguments":{"url":"x"}}}`)
+	if text := contentText(t, result(t, rs[0])); text != `{"code":"dns_failed","message":"a & b"}` {
+		t.Errorf("error text = %s", text)
 	}
 }
 
@@ -220,11 +199,11 @@ func TestAHandlerPanicIsAnsweredAndTheServerGoesOn(t *testing.T) {
 		Name: "bomb", Description: "Panics, for the recover test.",
 		InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		Annotations: map[string]any{"readOnlyHint": true, "openWorldHint": false},
-		Handle: func(context.Context, json.RawMessage) (any, error) {
+		Register: Handler(func(context.Context, struct{}) (any, error) {
 			var s []byte
 			_ = s[23:] // slice bounds out of range, as the extractor did
 			return nil, nil
-		},
+		}),
 	}
 	s := New("test", bomb, echoTool(nil))
 	rs := converse(t, s,

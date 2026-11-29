@@ -111,7 +111,10 @@ claude mcp add web-fetch -- web-fetch mcp
 
 ツールは `fetch`（引数 `url`、`format`、`max_chars`、`offset`、`fresh`）と
 `get_usage`（応答スキーマ・エラーコード・回復方法の完全な参照）。エラーは構造化
-JSON（`{code, message, details}`）です。サーバは自分が何のためのものか、何のため
+JSON（`{code, message, details}`）で、1 行の JSON で `<`・`>`・`&` は書かれたままで
+届きます。ツールが宣言していない引数（名前は大文字小文字まで正確に照合します）・型の
+誤った引数・範囲の外の引数は `invalid_arguments` で、`details.argument` に名前が入り
+ます。`url` が無ければ `missing_argument` です。サーバは自分が何のためのものか、何のため
 ではないかをクライアントに伝えます: ページはこのマシンの IP アドレスから取得される
 ので、調査対象の URL に使うツールではありません。それは urlscan-lookup の仕事です。
 

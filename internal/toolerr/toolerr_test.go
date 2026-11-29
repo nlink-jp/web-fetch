@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+
+	"github.com/nlink-jp/mcptool"
 )
 
 func TestCodesAreDistinctAndComplete(t *testing.T) {
@@ -20,21 +22,21 @@ func TestCodesAreDistinctAndComplete(t *testing.T) {
 }
 
 func TestWrappedErrorsKeepCodeAndDetails(t *testing.T) {
-	base := Newf(CodeHTTPStatus, "server answered %d", 404).With("status", 404).With("final_url", "https://x/")
+	base := mcptool.Errorf(CodeHTTPStatus, "server answered %d", 404).With("status", 404).With("final_url", "https://x/")
 	wrapped := fmt.Errorf("fetch: %w", base)
-	if Code(wrapped) != CodeHTTPStatus || !Has(wrapped, CodeHTTPStatus) {
+	if Code(wrapped) != CodeHTTPStatus {
 		t.Errorf("code lost through wrapping: %q", Code(wrapped))
 	}
 	if Detail(wrapped, "status") != 404 || Detail(wrapped, "missing") != nil {
 		t.Errorf("details: %v", base.Details)
 	}
-	if !errors.Is(wrapped, New(CodeHTTPStatus, "")) || errors.Is(wrapped, New(CodeTimeout, "")) {
+	if !errors.Is(wrapped, mcptool.NewError(CodeHTTPStatus, "")) || errors.Is(wrapped, mcptool.NewError(CodeTimeout, "")) {
 		t.Error("errors.Is must compare codes")
 	}
 	if Code(errors.New("plain")) != "" || Detail(errors.New("plain"), "x") != nil {
 		t.Error("a plain error has no code and no details")
 	}
-	if base.Error() != "server answered 404" || base.ErrorCode() != CodeHTTPStatus || base.ErrorDetails()["status"] != 404 {
-		t.Errorf("Coded surface: %v", base)
+	if base.Message != "server answered 404" {
+		t.Errorf("message: %q", base.Message)
 	}
 }

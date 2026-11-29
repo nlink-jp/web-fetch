@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/nlink-jp/mcptool"
+
 	"github.com/nlink-jp/web-fetch/internal/cache"
 	"github.com/nlink-jp/web-fetch/internal/config"
 	"github.com/nlink-jp/web-fetch/internal/extract"
@@ -124,7 +126,7 @@ func (e *Engine) Fetch(ctx context.Context, req Request) (*Result, error) {
 		format = e.cfg.Fetch.Format
 	}
 	if err := config.CheckFormat(format); err != nil {
-		return nil, toolerr.Newf(toolerr.CodeInvalidArgument, "%v", err).
+		return nil, mcptool.Errorf(toolerr.CodeInvalidArgument, "%v", err).
 			With("argument", "format").With("allowed", config.Formats)
 	}
 	maxChars := req.MaxChars
@@ -132,11 +134,11 @@ func (e *Engine) Fetch(ctx context.Context, req Request) (*Result, error) {
 		maxChars = e.cfg.Fetch.MaxChars
 	}
 	if maxChars < config.MaxCharsMin || maxChars > config.MaxCharsMax {
-		return nil, toolerr.Newf(toolerr.CodeInvalidArgument, "max_chars must be between %d and %d (got %d)", config.MaxCharsMin, config.MaxCharsMax, maxChars).
+		return nil, mcptool.Errorf(toolerr.CodeInvalidArgument, "max_chars must be between %d and %d (got %d)", config.MaxCharsMin, config.MaxCharsMax, maxChars).
 			With("argument", "max_chars").With("allowed", []int{config.MaxCharsMin, config.MaxCharsMax})
 	}
 	if req.Offset < 0 {
-		return nil, toolerr.Newf(toolerr.CodeInvalidArgument, "offset cannot be negative (got %d)", req.Offset).
+		return nil, mcptool.Errorf(toolerr.CodeInvalidArgument, "offset cannot be negative (got %d)", req.Offset).
 			With("argument", "offset").With("allowed", "0 or more")
 	}
 	u, err := fetch.ParseURL(req.URL)

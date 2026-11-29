@@ -3,13 +3,13 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"io"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/nlink-jp/mcp"
 	"github.com/nlink-jp/mcp/client"
+	"github.com/nlink-jp/mcptool"
+	"github.com/nlink-jp/mcptool/tooltest"
 
 	"github.com/nlink-jp/web-fetch/internal/config"
 	mcpsrv "github.com/nlink-jp/web-fetch/internal/mcp"
@@ -20,27 +20,14 @@ import (
 // the arguments sent here name no fetchable URL.
 func openTools(t *testing.T) (*client.Client, []mcpsrv.Tool) {
 	t.Helper()
-	cfg := config.Defaults()
-	_ = cfg
-	srv := mcpsrv.New("t", tools(cfg, "t")...)
-	inR, inW := io.Pipe()
-	outR, outW := io.Pipe()
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() { _ = srv.Serve(ctx, inR, outW); _ = outW.Close(); close(done) }()
-	kill := func() { cancel(); _ = inW.Close(); _ = outR.Close() }
-	conn, err := client.NewLineConn(outR, inW, kill, client.LineOptions{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	octx, ocancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer ocancel()
-	cl, err := client.Open(octx, conn, client.Options{Client: mcp.Implementation{Name: "test", Version: "0"}})
-	if err != nil {
-		kill()
-		t.Fatalf("open: %v", err)
-	}
-	t.Cleanup(func() { _ = cl.Close(); <-done; kill() })
+	srv := mcpsrv.New("t", tools(config.Defaults(), "t")...)
+	cl := tooltest.Open(t, func(t testing.TB) *mcptool.Server {
+		ms, err := srv.Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ms
+	})
 	return cl, srv.Tools()
 }
 
@@ -65,7 +52,7 @@ func TestEveryToolRefusesAnUndeclaredArgumentByName(t *testing.T) {
 	cl, defs := openTools(t)
 	for _, def := range defs {
 		msg, isErr := toolMessage(t, cl, def.Name, `{"no_such_argument":1}`)
-		if !isErr || !strings.Contains(msg, `unknown field "no_such_argument"`) {
+		if !isErr || msg != `unknown argument "no_such_argument"` {
 			t.Errorf("%s accepted an undeclared argument: %q", def.Name, msg)
 		}
 	}
@@ -96,7 +83,7 @@ func TestAnArgumentInAnotherCaseIsRefused(t *testing.T) {
 				}
 			}
 			msg, isErr := toolMessage(t, cl, def.Name, `{"`+other+`":`+v+`}`)
-			if !isErr || !strings.Contains(msg, `unknown field "`+other+`"`) {
+			if !isErr || msg != `unknown argument "`+other+`"` {
 				t.Errorf("%s accepted %q for %q: %q", def.Name, other, prop, msg)
 			}
 		}

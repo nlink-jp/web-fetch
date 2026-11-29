@@ -116,7 +116,11 @@ claude mcp add web-fetch -- web-fetch mcp
 
 Tools: `fetch` (arguments `url`, `format`, `max_chars`, `offset`, `fresh`) and
 `get_usage` (the full reference: response schema, error codes and how to
-recover from each). Errors are structured JSON (`{code, message, details}`).
+recover from each). Errors are structured JSON (`{code, message, details}`),
+on one line with `<`, `>` and `&` as written. An argument a tool does not
+declare (names match exactly, case included), one of the wrong type or one
+out of range is `invalid_arguments`, naming it in `details.argument`; a
+missing `url` is `missing_argument`.
 The server tells the client what it is for and what it is not: pages are
 fetched from this machine's IP address, so it is not the tool for a URL under
 investigation — use urlscan-lookup for those.

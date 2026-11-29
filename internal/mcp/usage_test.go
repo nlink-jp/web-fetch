@@ -3,6 +3,10 @@ package mcp
 import (
 	"strings"
 	"testing"
+
+	"github.com/nlink-jp/mcptool"
+
+	"github.com/nlink-jp/web-fetch/internal/toolerr"
 )
 
 // These are meta-tests: they pin the embedded manual to the code. The
@@ -36,10 +40,15 @@ func TestUsageDocumentsEveryArgument(t *testing.T) {
 
 func TestUsageDocumentsEveryErrorCode(t *testing.T) {
 	doc := UsageDoc()
-	for _, c := range append([]string{CodeInvalidArgument, CodeInternalError}, toolCodes()...) {
+	for _, c := range append([]string{mcptool.CodeInvalidArguments, mcptool.CodeMissingArgument, mcptool.CodeInternal}, toolCodes()...) {
 		if !strings.Contains(doc, "`"+c+"`") {
 			t.Errorf("usage.md has no recovery guidance for the error code %q", c)
 		}
+	}
+	// The engine's invalid_argument is answered as invalid_arguments; no row
+	// may promise a code no tool answers with.
+	if strings.Contains(doc, "`"+toolerr.CodeInvalidArgument+"`") {
+		t.Error("usage.md names invalid_argument, which no tool answers with")
 	}
 }
 
