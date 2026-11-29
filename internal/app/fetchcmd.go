@@ -106,10 +106,15 @@ func failFetch(stderr io.Writer, err error) int {
 			code = exitError
 		}
 	}
-	b, merr := json.Marshal(structuredError(err))
-	if merr != nil {
+	// One line, < > & as written — as the MCP tools answer and as --json
+	// writes a result.
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false)
+	if merr := enc.Encode(structuredError(err)); merr != nil {
 		return fail(stderr, code, "%v", err)
 	}
+	b := bytes.TrimSuffix(buf.Bytes(), []byte("\n"))
 	if isTerminal(stderr) {
 		b = inertJSON(b)
 	}
