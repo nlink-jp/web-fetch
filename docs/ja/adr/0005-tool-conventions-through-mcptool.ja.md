@@ -50,7 +50,7 @@ mcptool の移行の方針（`docs/ja/migration.ja.md`、v0.1.6 まで）に従�
 5. **起動（方針 §2.3）**: `runMCP` は `(*Server).Build` でサーバを作り、`serve.Run` で動かす。`notifyContext` は消す。信号の試験は `serve.NotifyContext` の差し替え口で行う。mcptool の既定の選択肢（`Workers` 1、`QueueDepth` 256、Warn 以上を stderr に出すログ）は、いままでの値と同じである（ADR-0004 の決定 2）。ハンドラの panic には、これまでどおりモジュールが -32603 で答えて続ける（ADR-0004 の決定 8）。取り消しは、これまでどおり呼び出しの ctx で取得を止める。`Serve` の「入力が nil なら断る」検査は、`serve.Run` が nil を標準入力として扱うので消す。
 6. **試験（方針 §5）**:
    - ツールの試験は `tooltest` の上に置く。手書きの行で書いた試験は、行を `tooltest` のクライアントの呼び出しに変える土台（`serveOverClient`）の上で残す。
-   - `tooltest.ProbeMatrix` を 1 本と `tooltest.SchemaContract` を 1 本置く（パスを返すツールは無い）。
+   - `tooltest.ProbeMatrix` と `tooltest.SchemaContract` を、本物のツールの表に当てる（パスを返すツールは無い）。annotations は値まで押さえる。
    - annotations が宣言どおりに `tools/list` に届くことを、いまの試験のまま確かめる。
    - 失敗のコードごとに、MCP の上の試験を置く。`missing_argument`・`invalid_arguments`（未知の名前・大文字小文字の違う名前・型の誤り、空の `url`、エンジンの `format`・`max_chars`・`offset`）・`internal_error`（分類できない誤り・書き出せない結果）は、文言と details まで全体で比べる。誤りの文が 1 行で、`<`・`>`・`&` を残して届くことも比べる。引数の名前を書き換えた変異は全て落ちる。
    - 移行の前後は `mcpsnap` v0.1.6 で突き合わせる（前の記録は v0.3.0。送る呼び出しは、どれも引数の読み取りで断られ、取得は起きない）。
