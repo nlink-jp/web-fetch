@@ -132,7 +132,9 @@ JSON（`{code, message, details}`）で、1 行の JSON で `<`・`>`・`&` は�
   エラー表、SSRF の拒否領域、何をなぜ決めたか
 - ADR: [0001 アドレスガード](docs/ja/adr/0001-ssrf-closed-in-the-dialer.ja.md)、
   [0002 プリミティブ](docs/ja/adr/0002-a-primitive.ja.md)、
-  [0003 golang.org/x を一次提供物として](docs/ja/adr/0003-golang-x-as-first-party.ja.md)
+  [0003 golang.org/x を一次提供物として](docs/ja/adr/0003-golang-x-as-first-party.ja.md)、
+  [0004 プロトコル層は nlink-jp/mcp](docs/ja/adr/0004-mcp-through-nlink-jp-mcp.ja.md)、
+  [0005 ツールの作法は nlink-jp/mcptool](docs/ja/adr/0005-tool-conventions-through-mcptool.ja.md)
 - English: [README.md](README.md), [RFP (en)](docs/en/web-fetch-rfp.md)
 
 ## ライセンス

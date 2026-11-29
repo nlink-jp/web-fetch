@@ -139,7 +139,9 @@ investigation — use urlscan-lookup for those.
   response schema, error table, the SSRF domain, what was decided and why
 - ADRs: [0001 the address guard](docs/en/adr/0001-ssrf-closed-in-the-dialer.md),
   [0002 a primitive](docs/en/adr/0002-a-primitive.md),
-  [0003 golang.org/x as first-party](docs/en/adr/0003-golang-x-as-first-party.md)
+  [0003 golang.org/x as first-party](docs/en/adr/0003-golang-x-as-first-party.md),
+  [0004 the protocol layer is nlink-jp/mcp](docs/en/adr/0004-mcp-through-nlink-jp-mcp.md),
+  [0005 the tool conventions come from nlink-jp/mcptool](docs/en/adr/0005-tool-conventions-through-mcptool.md)
 - Japanese: [README.ja.md](README.ja.md), [RFP (ja)](docs/ja/web-fetch-rfp.ja.md)
 
 ## License
