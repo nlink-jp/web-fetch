@@ -2,10 +2,13 @@ package fetch
 
 import (
 	"context"
+	"fmt"
 	"net/netip"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/nlink-jp/mcptool"
 
 	"github.com/nlink-jp/web-fetch/internal/guard"
 	"github.com/nlink-jp/web-fetch/internal/toolerr"
@@ -93,5 +96,24 @@ func TestDialerTimeoutNamesTheDeadline(t *testing.T) {
 	}
 	if time.Since(start) > 2*time.Second {
 		t.Errorf("the deadline did not cut the stalled lookup: %s", time.Since(start))
+	}
+}
+
+// A timeout the dialer raised carries the host but not the deadline; the
+// client adds the deadline to it (and leaves one it already has). With
+// returns a copy, so the result must be the one returned, not the one given.
+func TestATimeoutFromTheDialerGainsTheDeadline(t *testing.T) {
+	c := New(Options{Timeout: 300 * time.Millisecond, MaxRedirects: 5, MaxBytes: 1 << 20, UserAgent: "web-fetch/test"})
+	in := mcptool.NewError(toolerr.CodeTimeout, "resolving h exceeded the deadline").With("host", "h")
+	err := c.transportError(fmt.Errorf("dial: %w", in), "h")
+	if toolerr.Code(err) != toolerr.CodeTimeout || toolerr.Detail(err, "timeout") != "300ms" || toolerr.Detail(err, "host") != "h" {
+		t.Errorf("%#v", err)
+	}
+	if in.Details["timeout"] != nil {
+		t.Error("the dialer's error was changed in place")
+	}
+	kept := mcptool.NewError(toolerr.CodeTimeout, "x").With("timeout", "5s")
+	if toolerr.Detail(c.transportError(kept, "h"), "timeout") != "5s" {
+		t.Error("a deadline already named was replaced")
 	}
 }

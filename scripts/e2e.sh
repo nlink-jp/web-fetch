@@ -89,7 +89,7 @@ reply() { printf '%s\n' "$out" | grep -E "^\{\"jsonrpc\":\"2.0\",\"id\":$1[,}]";
 reply 1 | grep -q '"protocolVersion":"2025-11-25"' && ok "initialize reports 2025-11-25 (none requested)" || bad "initialize"
 reply 2 | grep -q '"openWorldHint":true' && ok "fetch carries openWorldHint" || bad "annotations"
 reply 3 | grep -q 'Example Domain' && ok "fetch returns the page" || bad "fetch result"
-reply 3 | grep -q '\\"cache\\": \\"miss\\"' && ok "fetch result reports cache miss" || bad "cache field"
+reply 3 | grep -q '\\"cache\\":\\"miss\\"' && ok "fetch result reports cache miss" || bad "cache field"
 reply 4 | grep -q 'address_not_allowed' && ok "loopback refused over MCP" || bad "mcp refusal"
 reply 5 | grep -q 'web-fetch — MCP reference' && ok "get_usage returns the manual" || bad "get_usage"
 
