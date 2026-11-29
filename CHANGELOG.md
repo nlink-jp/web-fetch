@@ -21,8 +21,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     `missing required argument "url"` and an unknown or wrong-typed one
     `unknown argument "…"` / `argument "…" must be …`. The fetch failure
     codes stay; an encode failure is worded mcptool's `the result could not
-    be encoded`. The CLI's error codes and exit codes are unchanged, except
-    as fixed below.
+    be encoded`. The CLI's exit codes are unchanged, and so are its error
+    codes except for an unclassified error (below).
   - Results are JSON on one line (no indentation); their values are the
     same. `<`, `>` and `&` in error texts arrive unescaped: the URLs and
     `Content-Type` a fetch failure quotes, the `url`, `final_url` and `cause`
@@ -39,9 +39,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   subcommand was given. They go to the subcommand's stderr.
 - A failure that was neither the caller's nor the fetch's came back as
   `invalid_argument`, in the MCP tools and in the CLI alike, telling the
-  caller to fix arguments that were fine (and the CLI ended it as a usage
-  error, exit 2). It is `internal_error`, and the CLI ends it as a failed
-  fetch (exit 1).
+  caller to fix arguments that were fine — and the CLI's line said
+  `invalid_argument` while the run ended as a failed fetch (exit 1). It is
+  `internal_error`, still with exit 1.
 - The CLI's error line on stderr escaped `<`, `>` and `&` (a URL's `&`
   came out as `\u0026`), against the rule that JSON is unescaped in both
   faces. It is written as the MCP tools answer; the values are the same.

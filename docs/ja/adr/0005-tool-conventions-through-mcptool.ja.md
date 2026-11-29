@@ -43,8 +43,8 @@ mcptool の移行の方針（`docs/ja/migration.ja.md`、v0.1.6 まで）に従�
 | 分類できない誤り | `invalid_argument` | `internal_error`（mcptool） | — |
 
    - 文言は、いまの文をそのまま使う（エンジンの検査の文も、そのまま）。必須の引数が無い呼び出しは mcptool が断るので、その文言は mcptool の `missing required argument "url"` になる（空の `url` は、いまの `url is required` のまま）。未知の名前・型の誤りの文言は、`json: unknown field "…"`・Go の型の名前を含む文から、mcptool の `unknown argument "…"`・`argument "…" must be …` になる。結果を書き出せないときの文言は、`encode result: …` から mcptool の `the result could not be encoded` になる。
-   - エンジンの検査は、いまも断った引数の名前を `details.argument` に持たせている。そのコードは CLI のために `invalid_argument` のまま残す（`toolerr.CodeInvalidArgument`）。MCP の層（`toolError`）は、それを `invalid_arguments` に読み替え、文と details はそのまま返す。CLI の誤りのコードと終了コードは、分類できない誤り（下の項と不具合の節）を除いて変わらない。
-   - ほかの `mcptool.Error` は、そのコード・文・details のまま返す。どちらでもない誤りは、mcptool の `internal_error` にする。CLI も、分類できない誤りを `internal_error` と書き、取得の失敗（終了コード 1）として終える（いままでは `invalid_argument` で、使い方の誤り（2）として終えていた。下の不具合）。
+   - エンジンの検査は、いまも断った引数の名前を `details.argument` に持たせている。そのコードは CLI のために `invalid_argument` のまま残す（`toolerr.CodeInvalidArgument`）。MCP の層（`toolError`）は、それを `invalid_arguments` に読み替え、文と details はそのまま返す。CLI の終了コードは変わらない。誤りのコードも、分類できない誤り（下の項と不具合の節）を除いて変わらない。
+   - ほかの `mcptool.Error` は、そのコード・文・details のまま返す。どちらでもない誤りは、mcptool の `internal_error` にする。CLI も、分類できない誤りを `internal_error` と書く。終了コードは、これまでどおり取得の失敗の 1 である（いままでは、行には `invalid_argument` と書きながら 1 で終えていた。下の不具合）。
    - `get_usage` は、これまでどおり説明書を平文で返す（`mcptool.Text`）。
 4. **応答の上限**: MCP の層に上限は無い（大きさは `max_chars` が決め、`too_large` は取得の上限である）。範囲外のものは無い。
 5. **起動（方針 §2.3）**: `runMCP` は `(*Server).Build` でサーバを作り、`serve.Run` で動かす。`notifyContext` は消す。信号の試験は `serve.NotifyContext` の差し替え口で行う。mcptool の既定の選択肢（`Workers` 1、`QueueDepth` 256、Warn 以上を stderr に出すログ）は、いままでの値と同じである（ADR-0004 の決定 2）。ハンドラの panic には、これまでどおりモジュールが -32603 で答えて続ける（ADR-0004 の決定 8）。取り消しは、これまでどおり呼び出しの ctx で取得を止める。`Serve` の「入力が nil なら断る」検査は、`serve.Run` が nil を標準入力として扱うので消す。

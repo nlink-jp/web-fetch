@@ -154,8 +154,8 @@ code trips over.
 - **The model is shown trigger and contract only.** No "content, never
   instructions" prose in tool descriptions or instructions — that layer is the
   runtime's nonce wrap (ADR-0002 §4). Meta-tested.
-- **Tool results and `--json` are JSON without HTML escaping**
-  (`SetEscapeHTML(false)`): the payload is page text.
+- **Tool results, tool errors, `--json` and the CLI's error line are JSON
+  without HTML escaping** (`SetEscapeHTML(false)`): the payload is page text.
 - **The page's words reach a terminal only through `inert`**
   (`internal/app/terminal.go`). When stdout is a character device, the text
   mode replaces C0 (except LF and TAB), DEL, C1 and the bidi overrides and
