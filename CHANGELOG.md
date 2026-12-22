@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-22
+
 ### Fixed
 
 - **An XML body is decoded by the encoding its XML declaration names.** A feed
