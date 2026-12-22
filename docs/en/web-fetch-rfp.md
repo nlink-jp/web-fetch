@@ -141,7 +141,8 @@ not read.
   same basis; a changed `doc_id` means the page changed (or was refetched via
   `fresh` / TTL expiry) and the caller restarts at 0. A cut may fall inside a
   `[text](url)` or a fence — the caller concatenates pages before reading.
-- `charset_source` is one of `bom` / `header` / `meta` / `utf8` / `fallback`;
+- `charset_source` is one of `bom` / `header` / `xml` / `meta` / `utf8` /
+  `fallback`; `xml` is the encoding of an XML declaration (XML bodies only);
   `fallback` declares that no label and no valid UTF-8 were found and the WHATWG
   default (windows-1252) was used.
 - `redirects` appears only when a redirect happened: the URLs that answered 3xx,
@@ -186,6 +187,15 @@ validity → windows-1252 default. The outcome is reported in `charset` /
 (header or meta) absent from the conversion table (`htmlindex`) — the library's
 `NewReader` silently skips an unknown label, so `Lookup` runs first. Shift_JIS,
 EUC-JP and ISO-2022-JP are included (user decision: supported in v1).
+
+**XML charset** (added 2026-12-22): for `text/xml`, `application/xml` and `+xml`
+types the `encoding` of the XML declaration is read after the BOM and the
+`Content-Type` charset (RFC 7303) and before the steps above that remain;
+`charset_source` is `xml`. An unknown label is `charset_unsupported` as well. A
+declaration readable byte by byte that claims UTF-16 means UTF-8; one written in
+UTF-16 without a BOM is recognised by its first characters.
+`application/xhtml+xml` is XML, so its declaration precedes its `<meta>`;
+`text/html` and plain text never read a declaration.
 
 **Extraction rules (`markdown`)** — deterministic, no LLM:
 
@@ -536,8 +546,8 @@ as brave-search. lagent (lab-series) is a consumer, not the home.
   then chrome-pilot-mcp if needed. A huge page is refused as `too_large` once
   the decoded stream passes `max_bytes` — raise `--max-bytes` or give up; it is
   never truncated.
-- **Charsets**: the order is BOM → header → meta → UTF-8 validity →
-  windows-1252 (WHATWG). A declared label outside the conversion table is
+- **Charsets**: the order is BOM → header → (XML only) XML declaration → meta →
+  UTF-8 validity → windows-1252 (WHATWG, RFC 7303 for XML). A declared label outside the conversion table is
   `charset_unsupported`. An undeclared non-UTF-8 page is decoded as
   windows-1252 with `charset_source: fallback` (undeclared Japanese Shift_JIS
   comes out garbled — a page that declares nothing cannot be judged).

@@ -5,7 +5,9 @@
 //
 // Charset order is the WHATWG order the adopted library implements — BOM,
 // Content-Type header, <meta> prescan of the first 1,024 bytes, UTF-8
-// validity, windows-1252 — and the outcome is reported as Decoded.Source.
+// validity, windows-1252 — and the outcome is reported as Decoded.Source. For
+// an XML media type the encoding of the XML declaration comes right after the
+// header (RFC 7303); the library knows nothing of it, so that step is ours.
 // charset_unsupported fires only for a declared label the decoder table does
 // not know; the library's own NewReader would skip such a label silently, so
 // Lookup runs first (RFP §2, ADR-0003).

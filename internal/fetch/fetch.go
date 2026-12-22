@@ -274,6 +274,13 @@ func mediaType(contentType string, body []byte) string {
 	return mt
 }
 
+// IsXML reports whether a media type is XML (RFC 7303: text/xml,
+// application/xml and every +xml type), so its body may name its encoding in
+// an XML declaration. application/xhtml+xml is both XML and KindHTML.
+func IsXML(mediaType string) bool {
+	return mediaType == "text/xml" || mediaType == "application/xml" || strings.HasSuffix(mediaType, "+xml")
+}
+
 // classify maps a media type onto a Kind (RFP §2 Content-Type table).
 func classify(mediaType string) (Kind, bool) {
 	switch {

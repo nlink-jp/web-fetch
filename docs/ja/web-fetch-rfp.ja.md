@@ -132,7 +132,8 @@ CLI フラグ・MCP 引数・config キー・環境変数は**この 1 表から
   ページが更新された（または `fresh` / TTL 切れで再取得した）ことを示し、`offset` を
   0 に戻す。切れ目は `[text](url)` やフェンスの内側に落ちることがある — 呼び出し側は
   ページを連結して読む。
-- `charset_source` は `bom` / `header` / `meta` / `utf8` / `fallback` のいずれか。
+- `charset_source` は `bom` / `header` / `xml` / `meta` / `utf8` / `fallback` の
+  いずれか。`xml` は XML 宣言の encoding（XML の本文だけ）。
   `fallback` は宣言も UTF-8 妥当性も無く WHATWG の既定（windows-1252）で復号した、
   という自己申告。
 - `redirects` は redirect が起きたときだけ。3xx を返した URL を順に並べる（先頭は
@@ -173,6 +174,13 @@ UTF-8 妥当性 → 既定 windows-1252。結果は `charset` / `charset_source`
 （`htmlindex`）に無いときだけ発火する — ライブラリの `NewReader` は未知ラベルを黙って
 飛ばすので、その手前で `Lookup` して判定する。Shift_JIS / EUC-JP / ISO-2022-JP を
 含む（利用者決定: v1 で対応）。
+
+**XML の文字コード**（2026-12-22 追加）: `text/xml`・`application/xml`・`+xml` の
+種類では、BOM と `Content-Type` の charset の次に（RFC 7303）XML 宣言の `encoding`
+を読み、無ければ上の残りの段に進む。`charset_source` は `xml`。知らないラベルは同じく
+`charset_unsupported`。1 バイトずつ読める宣言が UTF-16 を名乗るときは UTF-8 とみなし、
+BOM の無い UTF-16 で書かれた宣言は先頭の文字で見分ける。`application/xhtml+xml` は
+XML なので宣言が `<meta>` より先。`text/html` と平文では宣言を読まない。
 
 **抽出（`markdown`）の規則** — 決定的で LLM を使わない:
 
@@ -490,8 +498,8 @@ Reason: 汎用のデータ取得プリミティブで、特定サービスの認
   して返る。JS 専用ページは本文が空に近い markdown になる → `raw` で確認し、必要なら
   chrome-pilot-mcp へ。巨大ページは復号後 `max_bytes` 超過で `too_large` として拒否
   される — `--max-bytes` を上げるか、諦める。切り詰めはしない。
-- **文字コード**: 判定順は BOM → ヘッダ → meta → UTF-8 妥当性 → windows-1252
-  （WHATWG）。宣言ラベルが変換表に無ければ `charset_unsupported`。無宣言・非 UTF-8 の
+- **文字コード**: 判定順は BOM → ヘッダ →（XML だけ）XML 宣言 → meta →
+  UTF-8 妥当性 → windows-1252（WHATWG、XML は RFC 7303）。宣言ラベルが変換表に無ければ `charset_unsupported`。無宣言・非 UTF-8 の
   ページは windows-1252 で復号され `charset_source: fallback` が付く（日本語の
   無宣言 Shift_JIS は文字化けする — 宣言の無いページは判定できない）。
 - **MCP クライアントの応答上限**: 一次利用者 lagent はテキストブロック 20,000

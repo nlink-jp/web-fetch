@@ -16,8 +16,9 @@ web-fetch mcp                                        # MCP server over stdio: to
 - Fetches **one URL** (`http` / `https`), follows up to 5 redirects, and
   returns the page's main content as **markdown**, **plain text**, or the
   **raw** decoded body. Flags may come before or after the URL.
-- Handles HTML in any declared charset (Shift_JIS and EUC-JP included), plain
-  text, and JSON. PDFs, images and other binaries are refused with a clear error.
+- Handles HTML and XML (RSS and Atom feeds) in any declared charset (Shift_JIS
+  and EUC-JP included), plain text, and JSON. XML comes back as is, decoded.
+  PDFs, images and other binaries are refused with a clear error.
 - Bounds every response: `--max-chars` (default 6,000) and `--offset` page
   through the whole text; a cut result says so (`truncated`, `next_offset`) and
   carries a `doc_id` so you can tell when the page changed between pages. A

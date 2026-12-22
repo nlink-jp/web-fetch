@@ -135,6 +135,15 @@ code trips over.
   for a *declared* label unknown to `charset.Lookup`; the library's
   `NewReader` would skip it silently, so `Lookup` runs first. A `<meta>`
   claiming UTF-16 means UTF-8.
+- **The XML declaration is a step of our own, for XML media types only**
+  (`fetch.IsXML`: `text/xml`, `application/xml`, `+xml`): BOM → header → XML
+  declaration → the rest, reported as `xml`. The library never reads it, so a
+  Shift_JIS feed served as bare `text/xml` came back as windows-1252
+  (www.soumu.go.jp/news.rdf, 2026-12-22). `xmlEncoding` walks the name="value"
+  pairs and stops at `?>`; searching for `encoding=` instead would take a root
+  element's attribute for the declaration
+  (`TestXMLEncodingReadsOnlyTheDeclaration`). XHTML is both XML and `KindHTML`,
+  so its declaration is read before its `<meta>`; `text/html` never reads one.
 - **Extraction root**: `<main>` → `[role=main]` → `<article>` (largest of
   several, unless under a quarter of the body's text) → `<body>`. `<header>`
   is dropped only as a child of `<body>` or with `role=banner`; an article's

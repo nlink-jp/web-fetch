@@ -223,7 +223,7 @@ func (e *Engine) document(ctx context.Context, key string, fresh bool) (*Documen
 	if err != nil {
 		return nil, "", err
 	}
-	decoded, err := extract.Decode(resp.Body, resp.ContentType, resp.Kind == fetch.KindHTML)
+	decoded, err := extract.Decode(resp.Body, resp.ContentType, resp.Kind == fetch.KindHTML, fetch.IsXML(resp.MediaType))
 	if err != nil {
 		return nil, "", err
 	}

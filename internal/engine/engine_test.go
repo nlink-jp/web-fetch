@@ -182,6 +182,31 @@ func TestLegacyCharsetAndUnsupportedLabel(t *testing.T) {
 	}
 }
 
+// The media type judged by fetch decides whether the XML declaration is read:
+// a feed served as bare text/xml is, the same bytes as text/plain are not.
+func TestXMLDeclarationFollowsTheMediaType(t *testing.T) {
+	const feed = `<?xml version="1.0" encoding="Shift_JIS"?><rss><title>日本語の題</title></rss>`
+	body, err := japanese.ShiftJIS.NewEncoder().Bytes([]byte(feed))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := newFetcher()
+	for path, mt := range map[string]string{"rss": "application/rss+xml", "xml": "text/xml", "txt": "text/plain"} {
+		f.pages["https://example.org/"+path] = &fetch.Response{Status: 200, ContentType: mt, MediaType: mt, Kind: fetch.KindText, Body: body}
+	}
+	e := newEngine(t, f, nil)
+	for _, path := range []string{"rss", "xml"} {
+		res, err := e.Fetch(context.Background(), Request{URL: "https://example.org/" + path})
+		if err != nil || res.Text != feed || res.Charset != "shift_jis" || res.CharsetSource != "xml" || res.Format != "raw" {
+			t.Errorf("%s: %+v %v", path, res, err)
+		}
+	}
+	res, err := e.Fetch(context.Background(), Request{URL: "https://example.org/txt"})
+	if err != nil || res.CharsetSource != "fallback" {
+		t.Errorf("text/plain: %+v %v", res, err)
+	}
+}
+
 func TestArgumentValidation(t *testing.T) {
 	e := newEngine(t, newFetcher(), nil)
 	cases := map[string]Request{

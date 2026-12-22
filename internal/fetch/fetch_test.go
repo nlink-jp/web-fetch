@@ -381,3 +381,19 @@ func TestDNSFailureAndDeniedInput(t *testing.T) {
 		t.Errorf("nothing may be dialed for a refused address: %v", r.dialed)
 	}
 }
+
+func TestIsXML(t *testing.T) {
+	for mt, want := range map[string]bool{
+		"text/xml": true, "application/xml": true, "application/rss+xml": true, "application/atom+xml": true,
+		"application/rdf+xml": true, "application/xhtml+xml": true,
+		"text/html": false, "text/plain": false, "application/json": false, "": false,
+	} {
+		if got := IsXML(mt); got != want {
+			t.Errorf("IsXML(%q) = %v, want %v", mt, got, want)
+		}
+	}
+	// A body with no Content-Type is sniffed, and an XML declaration sniffs as XML.
+	if mt := mediaType("", []byte(`<?xml version="1.0" encoding="Shift_JIS"?><rss/>`)); !IsXML(mt) {
+		t.Errorf("sniffed as %q", mt)
+	}
+}

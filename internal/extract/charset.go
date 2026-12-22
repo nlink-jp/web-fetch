@@ -26,19 +26,22 @@ type Decoded struct {
 const (
 	SourceBOM      = "bom"      // a byte-order mark
 	SourceHeader   = "header"   // the Content-Type charset parameter
+	SourceXML      = "xml"      // the encoding of an XML declaration (XML media types only)
 	SourceMeta     = "meta"     // a <meta charset> or http-equiv in the first 1,024 bytes
 	SourceUTF8     = "utf8"     // no declaration; the bytes are valid UTF-8
 	SourceFallback = "fallback" // no declaration, not UTF-8; the WHATWG default
 )
 
-// PrescanBytes is how far into the body the <meta> prescan looks, per WHATWG.
+// PrescanBytes is how far into the body a declaration is looked for: the
+// <meta> prescan's window per WHATWG, and the XML declaration's too.
 const PrescanBytes = 1024
 
 const fallbackLabel = "windows-1252"
 
 // Decode converts body to UTF-8. contentType is the response header (may be
-// empty); isHTML enables the <meta> prescan.
-func Decode(body []byte, contentType string, isHTML bool) (Decoded, error) {
+// empty); isHTML enables the <meta> prescan and isXML the reading of the XML
+// declaration. XHTML is both, and its XML declaration comes first.
+func Decode(body []byte, contentType string, isHTML, isXML bool) (Decoded, error) {
 	if enc, name, rest := bom(body); enc != nil {
 		return decodeWith(enc, name, SourceBOM, rest)
 	}
@@ -49,18 +52,18 @@ func Decode(body []byte, contentType string, isHTML bool) (Decoded, error) {
 		}
 		return decodeWith(enc, name, SourceHeader, body)
 	}
+	if isXML {
+		if name := utf16XML(body); name != "" {
+			enc, name := charset.Lookup(name)
+			return decodeWith(enc, name, SourceXML, body)
+		}
+		if label := xmlEncoding(body); label != "" {
+			return decodeDeclared(label, "XML declaration", SourceXML, body)
+		}
+	}
 	if isHTML {
 		if label := prescan(body); label != "" {
-			enc, name, err := lookup(label, "<meta> element")
-			if err != nil {
-				return Decoded{}, err
-			}
-			// WHATWG: a document cannot declare itself UTF-16 in a byte-wide
-			// meta element; such a label means UTF-8.
-			if strings.HasPrefix(name, "utf-16") {
-				enc, name = charset.Lookup("utf-8")
-			}
-			return decodeWith(enc, name, SourceMeta, body)
+			return decodeDeclared(label, "<meta> element", SourceMeta, body)
 		}
 	}
 	if utf8.Valid(body) {
@@ -68,6 +71,20 @@ func Decode(body []byte, contentType string, isHTML bool) (Decoded, error) {
 	}
 	enc, name := charset.Lookup(fallbackLabel)
 	return decodeWith(enc, name, SourceFallback, body)
+}
+
+// decodeDeclared decodes body by a label the body itself declares. A
+// declaration that could be read byte by byte cannot be in UTF-16, so a
+// UTF-16 label there means UTF-8 (WHATWG, for both kinds of declaration).
+func decodeDeclared(label, where, source string, body []byte) (Decoded, error) {
+	enc, name, err := lookup(label, where)
+	if err != nil {
+		return Decoded{}, err
+	}
+	if strings.HasPrefix(name, "utf-16") {
+		enc, name = charset.Lookup("utf-8")
+	}
+	return decodeWith(enc, name, source, body)
 }
 
 func decodeWith(enc encoding.Encoding, name, source string, body []byte) (Decoded, error) {
@@ -119,6 +136,64 @@ func lookup(label, where string) (encoding.Encoding, string, error) {
 			With("charset", label)
 	}
 	return enc, name, nil
+}
+
+// utf16XML recognises an XML declaration written in UTF-16 without a
+// byte-order mark by its first three characters, "<?x" (XML 1.0 appendix F),
+// and returns the encoding's name, or "".
+func utf16XML(body []byte) string {
+	switch {
+	case bytes.HasPrefix(body, []byte("<\x00?\x00x\x00")):
+		return "utf-16le"
+	case bytes.HasPrefix(body, []byte("\x00<\x00?\x00x")):
+		return "utf-16be"
+	}
+	return ""
+}
+
+// xmlEncoding returns the encoding named by the XML declaration at the start
+// of body (<?xml version="1.0" encoding="..."?>), or "" when there is none,
+// it names none, or it is not well formed. It walks the declaration's
+// name="value" pairs, so the word "encoding" inside another value, a comment
+// or the document is never taken for a declaration. White space before the
+// declaration, which XML forbids, is let through: feeds are served that way.
+func xmlEncoding(body []byte) string {
+	const space = " \t\r\n"
+	if len(body) > PrescanBytes {
+		body = body[:PrescanBytes]
+	}
+	rest, ok := bytes.CutPrefix(bytes.TrimLeft(body, space), []byte("<?xml"))
+	if !ok {
+		return ""
+	}
+	// Nothing past the declaration's end is part of it: the root element has
+	// attributes too.
+	if rest, _, ok = bytes.Cut(rest, []byte("?>")); !ok {
+		return ""
+	}
+	for {
+		// Each pair follows white space; this also refuses <?xml-stylesheet.
+		pair := bytes.TrimLeft(rest, space)
+		if len(pair) == len(rest) {
+			return ""
+		}
+		name, after, ok := bytes.Cut(pair, []byte("="))
+		if !ok {
+			return ""
+		}
+		after = bytes.TrimLeft(after, space)
+		if len(after) == 0 || (after[0] != '"' && after[0] != '\'') {
+			return ""
+		}
+		value, next, ok := bytes.Cut(after[1:], after[:1])
+		if !ok {
+			return ""
+		}
+		if string(bytes.TrimRight(name, space)) == "encoding" {
+			return strings.TrimSpace(string(value))
+		}
+		rest = next
+	}
 }
 
 // prescan looks for a charset declaration in the first PrescanBytes of an HTML

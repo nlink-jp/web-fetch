@@ -6,6 +6,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **An XML body is decoded by the encoding its XML declaration names.** A feed
+  served as bare `text/xml` with `<?xml version="1.0" encoding="Shift_JIS"?>`
+  was taken for windows-1252 and came back garbled. For XML media types
+  (`text/xml`, `application/xml`, `+xml`) the declaration is now read after the
+  byte-order mark and the `Content-Type` charset, and reported as
+  `charset_source: xml`, a new value. What else a client sees:
+  - An encoding name the decoder table does not know is `charset_unsupported`,
+    as it is for the header and `<meta>`.
+  - A UTF-8 feed that declares its encoding reports `xml` where it reported
+    `utf8`; its text is the same.
+  - `application/xhtml+xml` is XML too: its declaration comes before a
+    `<meta>`. `text/html` is unchanged.
+
 ## [0.4.0] - 2026-11-29
 
 ### Changed

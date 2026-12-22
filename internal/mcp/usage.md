@@ -65,7 +65,8 @@ Response:
   means the same page; a different one means it changed (or was refetched) —
   start again at offset 0.
 - `format` is the format actually applied; `title` is empty for raw.
-- `charset_source` is one of `bom`, `header`, `meta`, `utf8` (no declaration,
+- `charset_source` is one of `bom`, `header`, `xml` (the `encoding` of the XML
+  declaration, for XML such as RSS and Atom), `meta`, `utf8` (no declaration,
   valid UTF-8) or `fallback` (no declaration, decoded as windows-1252 — a page
   that declares nothing cannot be judged).
 - `redirects` lists the URLs that answered 3xx, in order, only when a redirect
