@@ -20,6 +20,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
     `utf8`; its text is the same.
   - `application/xhtml+xml` is XML too: its declaration comes before a
     `<meta>`. `text/html` is unchanged.
+- The manual's recovery for `charset_unsupported` suggested `format: raw`,
+  which fails the same way: the body is decoded before the format applies.
 
 ## [0.4.0] - 2026-11-29
 
