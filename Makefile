@@ -154,6 +154,7 @@ verify-release:
 			echo "  It was built without -trimpath (re-run make package)."; rm -rf "$$tmp"; exit 1; fi; \
 		rm -rf "$$tmp"; \
 	done
+	@scripts/verify-build-paths.py "dist" "$(VERSION)"
 	@echo "verify-release: OK ($(VERSION), notarized, unpacks, runs, reports its version, no builder paths or owners, clean linux archives)"
 
 ## clean: Remove build artifacts
